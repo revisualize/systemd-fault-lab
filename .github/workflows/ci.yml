@@ -1,0 +1,41 @@
+# ci.yml, Revision 1, December 2026
+# The whole gate in one place: the test suite, shellcheck, and the
+# publishing rules. Each part also has its own workflow and badge.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  suite:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Run the suite
+        run: |
+          set -euo pipefail;
+          bash test/run_all_tests.sh | tee test_output.txt;
+          grep -qE '^== [1-9][0-9]* passed, 0 failed ==$' test_output.txt;
+  shellcheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Lint shell scripts
+        run: |
+          set -euo pipefail;
+          git ls-files -z '*.sh' 'test/stubs/journalctl' 'test/stubs/systemd-analyze' | xargs -0 shellcheck --shell=bash --severity=style;
+  content-policy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check publishing rules
+        run: python3 .github/scripts/content_policy.py

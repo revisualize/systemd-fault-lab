@@ -1,0 +1,20 @@
+# content-policy.yml, Revision 1, December 2026
+# Every tracked text file meets the publishing rules checked by
+# .github/scripts/content_policy.py.
+name: content-policy
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  content-policy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check publishing rules
+        run: python3 .github/scripts/content_policy.py

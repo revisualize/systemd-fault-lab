@@ -1,0 +1,32 @@
+# links.yml, Revision 1, December 2026
+# Every link in every Markdown file resolves. Runs weekly as well, because
+# a link can break with no commit here. example.net and .invalid names are
+# reserved for examples (RFC 2606, RFC 6761) and are never fetched.
+name: links
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --no-progress
+            --exclude 'example\.net'
+            --exclude '\.invalid'
+            --exclude '^http://127\.0\.0\.1'
+            --exclude '^https://github\.com/revisualize/systemd-fault-lab/actions'
+            '**/*.md'
+          fail: true

@@ -1,0 +1,76 @@
+# bash-compat.yml, Revision 1, December 2026
+# Runs the suite under every Bash release from 4.2 through 5.3, each
+# built from its GNU release tarball. Each
+# tarball must match the sha256 pinned below, recorded from a build of
+# every release in November 2026; a changed upstream file fails the job
+# before anything is built from it. --without-bash-malloc avoids the old allocator's
+# trouble with current glibc; make -j1 avoids a parallel-build race in 5.1.
+# Bash 4.x predates C99 defaults in newer compilers, so only those builds
+# are compiled as gnu89, including the tools built during the build.
+name: bash-compat
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  compat:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        bash-version: ["4.2", "4.3", "4.4", "5.0", "5.1", "5.2", "5.3"]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build Bash ${{ matrix.bash-version }}
+        env:
+          BASH_RELEASE: ${{ matrix.bash-version }}
+        run: |
+          set -euo pipefail;
+          build_directory="${RUNNER_TEMP}/bash-build";
+          mkdir -p "${build_directory}";
+          cd "${build_directory}";
+          curl --fail --silent --show-error --location --output "bash-${BASH_RELEASE}.tar.gz" "https://ftp.gnu.org/gnu/bash/bash-${BASH_RELEASE}.tar.gz";
+          case "${BASH_RELEASE}" in
+              4.2) expected_sha256="a27a1179ec9c0830c65c6aa5d7dab60f7ce1a2a608618570f96bfa72e95ab3d8" ;;
+              4.3) expected_sha256="afc687a28e0e24dc21b988fa159ff9dbcf6b7caa92ade8645cc6d5605cd024d4" ;;
+              4.4) expected_sha256="d86b3392c1202e8ff5a423b302e6284db7f8f435ea9f39b5b1b20fd3ac36dfcb" ;;
+              5.0) expected_sha256="b4a80f2ac66170b2913efbfb9f2594f1f76c7b1afd11f799e22035d63077fb4d" ;;
+              5.1) expected_sha256="cc012bc860406dcf42f64431bcd3d2fa7560c02915a601aba9cd597a39329baa" ;;
+              5.2) expected_sha256="a139c166df7ff4471c5e0733051642ee5556c1cc8a4a78f145583c5c81ab32fb" ;;
+              5.3) expected_sha256="0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba" ;;
+              *) expected_sha256="" ;;
+          esac;
+          actual_sha256="$(sha256sum "bash-${BASH_RELEASE}.tar.gz" | cut -d' ' -f1)";
+          printf 'bash-%s.tar.gz sha256 %s (pinned %s)\n' "${BASH_RELEASE}" "${actual_sha256}" "${expected_sha256:-none}" | tee -a "${GITHUB_STEP_SUMMARY}";
+          if [ "${actual_sha256}" != "${expected_sha256}" ]; then
+              printf 'bash-%s.tar.gz does not match its pinned sha256; nothing was built\n' "${BASH_RELEASE}" >&2;
+              exit 1;
+          fi;
+          tar -xzf "bash-${BASH_RELEASE}.tar.gz";
+          cd "bash-${BASH_RELEASE}";
+          compiler_flags="-O2";
+          case "${BASH_RELEASE}" in
+              4.*) compiler_flags="-O2 -std=gnu89" ;;
+          esac;
+          ./configure --without-bash-malloc --prefix="${RUNNER_TEMP}/bash-${BASH_RELEASE}" CFLAGS="${compiler_flags}" CFLAGS_FOR_BUILD="${compiler_flags}" > /dev/null;
+          make -j1 > /dev/null;
+          make install > /dev/null;
+          "${RUNNER_TEMP}/bash-${BASH_RELEASE}/bin/bash" --version | head -n 1 | tee -a "${GITHUB_STEP_SUMMARY}";
+      - name: Run the suite under Bash ${{ matrix.bash-version }}
+        env:
+          BASH_RELEASE: ${{ matrix.bash-version }}
+        run: |
+          set -euo pipefail;
+          built_bash_directory="${RUNNER_TEMP}/bash-${BASH_RELEASE}/bin";
+          PATH="${built_bash_directory}:${PATH}" bash -c 'printf "suite bash: %s\n" "${BASH_VERSION}"; bash test/run_all_tests.sh' | tee test_output.txt;
+          grep -q "^suite bash: ${BASH_RELEASE}" test_output.txt;
+          grep -qE '^== [1-9][0-9]* passed, 0 failed ==$' test_output.txt;

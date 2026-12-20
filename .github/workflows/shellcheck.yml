@@ -1,0 +1,30 @@
+# shellcheck.yml, Revision 1, December 2026
+# Every shell script and Bash stand-in parses with bash -n and has no
+# shellcheck findings at style severity. .shellcheckrc lets shellcheck
+# follow library.sh from the repository root. shellcheck comes
+# preinstalled on the Ubuntu runners; the job prints the version it used.
+name: shellcheck
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Parse and lint
+        run: |
+          set -euo pipefail;
+          shellcheck --version | head -n 2 | tee -a "${GITHUB_STEP_SUMMARY}";
+          git ls-files -z '*.sh' 'test/stubs/journalctl' 'test/stubs/systemd-analyze' | xargs -0 -n 1 bash -n;
+          git ls-files -z '*.sh' 'test/stubs/journalctl' 'test/stubs/systemd-analyze' | xargs -0 shellcheck --shell=bash --severity=style;

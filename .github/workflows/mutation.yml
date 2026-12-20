@@ -1,0 +1,37 @@
+# mutation.yml, Revision 1, December 2026
+# A check on the tests themselves: test/run_mutation_controls.sh plants
+# each listed defect in a scratch copy of the repository, one at a time,
+# and requires the named test to fail for every one. It fails when any
+# defect is missed or did not apply, and when the list holds none. The
+# job summary records the count.
+name: mutation
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 6 * * 1"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  mutation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Plant each defect and require a named test to catch it
+        run: |
+          set -euo pipefail;
+          if ! bash test/run_mutation_controls.sh | tee mutation_output.txt; then
+            tail -n 1 mutation_output.txt >> "${GITHUB_STEP_SUMMARY}";
+            exit 1;
+          fi;
+          tail -n 1 mutation_output.txt >> "${GITHUB_STEP_SUMMARY}";
+          grep -qE '^== ([1-9][0-9]*) of \1 defects caught by a named test; 0 missed; 0 did not apply ==$' mutation_output.txt;

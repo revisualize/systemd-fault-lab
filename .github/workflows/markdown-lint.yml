@@ -1,0 +1,21 @@
+# markdown-lint.yml, Revision 1, December 2026
+# Every Markdown file passes markdownlint, with the rules in
+# .markdownlint.json. The version is pinned so a new rule cannot turn
+# the badge red without a commit here.
+name: markdown-lint
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  markdown-lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Lint Markdown
+        run: npx --yes markdownlint-cli2@0.23.2 "**/*.md"

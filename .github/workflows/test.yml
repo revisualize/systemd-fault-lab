@@ -1,0 +1,29 @@
+# test.yml, Revision 1, December 2026
+# Runs bash test/run_all_tests.sh as an ordinary user, with the stand-ins
+# for systemctl, journalctl, ss, and systemd-analyze and the real services
+# on 127.0.0.1. Fails if any test fails or none ran.
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Run the suite
+        run: |
+          set -euo pipefail;
+          bash test/run_all_tests.sh | tee test_output.txt;
+          grep -qE '^== [1-9][0-9]* passed, 0 failed ==$' test_output.txt;
+          tail -n 1 test_output.txt >> "${GITHUB_STEP_SUMMARY}";
