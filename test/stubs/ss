@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Stand-in for `ss -H -l -n -t` and `ss -H -l -n -t -p`, for the test suite only.
+
+Revision: 3
+Updated:  2026-12
+
+Reports each TCP socket listening on a port from 8760 to 8789, read from
+/proc/net/tcp and /proc/net/tcp6 the way ss reads them. With -p it adds the
+owning processes in ss's own form, users:(("name",pid=N,fd=F)), found the
+way ss finds them: by the socket's inode among /proc/PID/fd links this user
+can read. Set FAKE_SS_FAIL=1 to make it fail, FAKE_SS_WILDCARD=<port> to
+report that port on every address instead, and FAKE_SS_NO_PROCESS=1 to
+leave the process column out, as ss does for a process it cannot read.
+FAKE_SS_FAIL_ONCE=<file> fails the first call only, creating the file to
+mark it done.
+"""
+
+import os
+import sys
+
+if os.environ.get("FAKE_SS_FAIL") == "1":
+    print("ss: stand-in failure", file=sys.stderr)
+    sys.exit(1)
+
+once = os.environ.get("FAKE_SS_FAIL_ONCE", "")
+if once and not os.path.exists(once):
+    open(once, "w").close()
+    print("ss: stand-in failure (once)", file=sys.stderr)
+    sys.exit(1)
+
+LISTEN = "0A"
+wildcard = os.environ.get("FAKE_SS_WILDCARD", "")
+with_process = "-p" in sys.argv[1:] and os.environ.get("FAKE_SS_NO_PROCESS") != "1"
+
+
+def listeners():
+    """Yield (address, port, inode) for each listening socket in range."""
+    for table, family in (("/proc/net/tcp", 4), ("/proc/net/tcp6", 6)):
+        try:
+            with open(table) as handle:
+                rows = handle.read().splitlines()[1:]
+        except OSError:
+            continue
+        for row in rows:
+            fields = row.split()
+            if len(fields) < 10 or fields[3] != LISTEN:
+                continue
+            address_hex, port_hex = fields[1].split(":")
+            port = int(port_hex, 16)
+            if port < 8760 or port > 8789:
+                continue
+            if family == 4:
+                address = ".".join(str(int(address_hex[i:i + 2], 16)) for i in (6, 4, 2, 0))
+            else:
+                address = "[::]" if set(address_hex) == {"0"} else "[" + address_hex + "]"
+            yield address, port, fields[9]
+
+
+def owners(inode):
+    """Return users:((...)) for the processes holding socket INODE."""
+    target = "socket:[" + inode + "]"
+    found = []
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        fd_directory = "/proc/" + entry + "/fd"
+        try:
+            descriptors = os.listdir(fd_directory)
+        except OSError:
+            continue
+        for descriptor in descriptors:
+            try:
+                if os.readlink(fd_directory + "/" + descriptor) != target:
+                    continue
+                with open("/proc/" + entry + "/comm") as handle:
+                    name = handle.read().strip()
+            except OSError:
+                continue
+            found.append('("' + name + '",pid=' + entry + ",fd=" + descriptor + ")")
+    return "users:(" + ",".join(found) + ")" if found else ""
+
+
+for address, port, inode in listeners():
+    if str(port) == wildcard:
+        address = "0.0.0.0"
+    line = "LISTEN 0 5 " + address + ":" + str(port) + " 0.0.0.0:*"
+    if with_process:
+        process = owners(inode)
+        if process:
+            line += " " + process
+    print(line)

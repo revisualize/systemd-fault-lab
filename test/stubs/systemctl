@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""Stand-in for `systemctl --user`, for the test suite only.
+
+Revision: 5
+Updated:  2026-12
+
+It runs the lab's real Python services as background processes and keeps
+just enough state to exercise the lab scripts: loaded definitions (which
+change only on daemon-reload, as in systemd), drop-ins with Environment=,
+start, stop, restart, reset-failed, show, cat, and status.
+
+It proves the scripts' logic. It proves nothing about systemd itself;
+that is what the run on a real user manager is for.
+
+MainPID is the program's own process, as on a real manager where ExecStart
+runs it directly. FAKE_SYSTEMCTL_FAIL_PROPERTY=<name> makes a show that
+asks for that property fail the way a show fails when the manager does not
+answer.
+
+State lives in ${FAKE_SYSTEMD_STATE}. Unit files are read from
+${XDG_CONFIG_HOME}/systemd/user.
+"""
+
+import hashlib
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+STATE = os.environ["FAKE_SYSTEMD_STATE"]
+UNIT_DIR = os.path.join(
+    os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "systemd", "user"
+)
+LOADED = os.path.join(STATE, "loaded.json")
+
+
+def load_json(path, default):
+    try:
+        with open(path) as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return default
+
+
+def save_json(path, data):
+    with open(path, "w") as handle:
+        json.dump(data, handle)
+
+
+def parse_unit(name):
+    """Return the definition systemd would load for NAME, or None."""
+    path = os.path.join(UNIT_DIR, name)
+    if not os.path.isfile(path):
+        return None
+    sources = [path]
+    dropin_directory = path + ".d"
+    if os.path.isdir(dropin_directory):
+        sources += sorted(
+            os.path.join(dropin_directory, entry)
+            for entry in os.listdir(dropin_directory)
+            # systemd lists only regular files (or links to them) as
+            # drop-ins; a FIFO or directory named *.conf is skipped.
+            if entry.endswith(".conf") and os.path.isfile(os.path.join(dropin_directory, entry))
+        )
+    # The digest covers every byte of every source, so any edit (a comment
+    # included) makes NeedDaemonReload=yes until daemon-reload, as systemd does.
+    digest = hashlib.sha256()
+    try:
+        for source in sources:
+            with open(source, "rb") as handle:
+                digest.update(handle.read())
+    except OSError:
+        # A file the manager cannot read now: systemd compares modification
+        # times, not contents, so a mode change alone asks for no reload.
+        return "unreadable"
+    definition = {"exec": "", "environment": {}, "prevent": [], "sources": sources,
+                  "digest": digest.hexdigest()}
+    for source in sources:
+        with open(source) as handle:
+            for line in handle:
+                line = line.strip()
+                if line.startswith("ExecStart="):
+                    definition["exec"] = line.split("=", 1)[1]
+                elif line.startswith("Environment="):
+                    key, value = line.split("=", 1)[1].split("=", 1)
+                    definition["environment"][key] = value
+                elif line.startswith("RestartPreventExitStatus="):
+                    definition["prevent"] = line.split("=", 1)[1].split()
+    return definition
+
+
+def unit_state(name):
+    return load_json(os.path.join(STATE, name + ".json"), {})
+
+
+def save_state(name, data):
+    save_json(os.path.join(STATE, name + ".json"), data)
+
+
+def alive(pid):
+    if not pid:
+        return False
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    # A zombie still answers kill 0; check its state.
+    try:
+        with open("/proc/" + str(pid) + "/stat") as handle:
+            return handle.read().split()[2] != "Z"
+    except OSError:
+        return False
+
+
+def exit_status(name):
+    path = os.path.join(STATE, name + ".exit")
+    try:
+        with open(path) as handle:
+            return int(handle.read().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def main_pid(name, wrapper_pid):
+    """Return the program's process ID, which the wrapper records."""
+    try:
+        with open(os.path.join(STATE, name + ".mainpid")) as handle:
+            child = int(handle.read().strip())
+    except (OSError, ValueError):
+        return wrapper_pid
+    return child if alive(child) else wrapper_pid
+
+
+def current(name):
+    """Return (ActiveState, SubState, Result, ExecMainStatus, MainPID)."""
+    data = unit_state(name)
+    pid = data.get("pid", 0)
+    if alive(pid):
+        return "active", "running", "success", 0, main_pid(name, pid)
+    status = exit_status(name)
+    if data.get("result") == "exec":
+        return "failed", "failed", "exit-code", 203, 0
+    if data.get("stopped") or status is None:
+        return "inactive", "dead", "success", status or 0, 0
+    if status != 0 and not data.get("reset"):
+        return "failed", "failed", "exit-code", status, 0
+    return "inactive", "dead", "success", status, 0
+
+
+def start(name):
+    loaded = load_json(LOADED, {})
+    definition = loaded.get(name)
+    if definition is None:
+        print("Failed to start " + name + ": Unit " + name + " not found.", file=sys.stderr)
+        return 5
+    if current(name)[0] == "active":
+        return 0
+    command = definition["exec"].split()
+    if not command or not os.access(command[0], os.X_OK):
+        save_state(name, {"result": "exec"})
+        append_log(name, name + ": Failed to locate executable " + (command[0] if command else ""))
+        print("Job for " + name + " failed.", file=sys.stderr)
+        return 1
+    exit_file = os.path.join(STATE, name + ".exit")
+    if os.path.exists(exit_file):
+        os.remove(exit_file)
+    log_file = os.path.join(STATE, name + ".log")
+    environment = dict(os.environ)
+    environment.update(definition["environment"])
+    wrapper = (
+        'exec 1>>"$LOG" 2>&1; "$@" & child=$!; echo "$child" > "$PIDFILE"; '
+        'trap \'kill -TERM "$child" 2>/dev/null\' TERM; '
+        'wait "$child"; echo $? > "$EXITFILE"'
+    )
+    environment["LOG"] = log_file
+    environment["PIDFILE"] = os.path.join(STATE, name + ".mainpid")
+    environment["EXITFILE"] = exit_file
+    process = subprocess.Popen(
+        ["bash", "-c", wrapper, "wrapper"] + command,
+        env=environment,
+        start_new_session=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    # The real manager reports a Type=simple start as successful once the
+    # process is forked; the failure shows up afterwards as a failed state.
+    save_state(name, {"pid": process.pid, "started": time.time()})
+    time.sleep(0.8)
+    if not alive(process.pid):
+        process.wait()
+    return 0
+
+
+def stop(name):
+    data = unit_state(name)
+    pid = data.get("pid", 0)
+    if alive(pid):
+        try:
+            os.killpg(pid, signal.SIGTERM)
+        except OSError:
+            pass
+        for _ in range(50):
+            if not alive(pid):
+                break
+            time.sleep(0.1)
+        data["stopped"] = True
+    data["pid"] = 0
+    save_state(name, data)
+    return 0
+
+
+def append_log(name, line):
+    with open(os.path.join(STATE, name + ".log"), "a") as handle:
+        handle.write(line + "\n")
+
+
+def show(name, properties, value_only):
+    loaded = load_json(LOADED, {})
+    definition = loaded.get(name)
+    active, sub, result, status, pid = current(name)
+    values = {
+        "Id": name,
+        "LoadState": "loaded" if definition else "not-found",
+        "ActiveState": active,
+        "SubState": sub,
+        "Result": result,
+        "ExecMainStatus": str(status),
+        "ExecMainCode": "1",
+        "MainPID": str(pid),
+        "NRestarts": "0",
+        "FragmentPath": definition["sources"][0] if definition else "",
+        "DropInPaths": " ".join(definition["sources"][1:]) if definition else "",
+        # yes when the files on disk no longer match what was loaded, as
+        # systemd reports until daemon-reload.
+        "NeedDaemonReload": "yes" if definition and parse_unit(name) not in (definition, "unreadable") else "no",
+    }
+    failing = os.environ.get("FAKE_SYSTEMCTL_FAIL_PROPERTY", "")
+    if failing and failing in properties:
+        print("Failed to get properties: Connection timed out", file=sys.stderr)
+        return 1
+    missing = os.environ.get("FAKE_SYSTEMCTL_MISSING_PROPERTY", "")
+    for key in properties:
+        if key == missing:
+            # systemd answered, but without the property asked for.
+            continue
+        value = values.get(key, "")
+        print(value if value_only else key + "=" + value)
+    return 0
+
+
+def main(argv):
+    os.makedirs(STATE, exist_ok=True)
+    arguments = [a for a in argv if a not in ("--user", "--no-pager", "--full", "--quiet")]
+    if arguments and arguments[0] == "--version":
+        print("systemd 0 (stand-in for tests)")
+        return 0
+    if not arguments:
+        return 1
+    verb, rest = arguments[0], arguments[1:]
+    if os.environ.get("FAKE_SYSTEMD_DOWN") == "1":
+        print("Failed to connect to bus: No medium found", file=sys.stderr)
+        return 1
+    manager_environment_file = os.path.join(STATE, "manager_environment.json")
+    if verb == "show-environment":
+        print("HOME=" + os.environ.get("HOME", ""))
+        for key, value in sorted(load_json(manager_environment_file, {}).items()):
+            print(key + "=" + value)
+        return 0
+    if verb in ("set-environment", "unset-environment"):
+        manager_environment = load_json(manager_environment_file, {})
+        for item in rest:
+            if verb == "set-environment":
+                key, value = item.split("=", 1)
+                manager_environment[key] = value
+            else:
+                manager_environment.pop(item, None)
+        save_json(manager_environment_file, manager_environment)
+        return 0
+    if verb == "daemon-reload":
+        loaded = {}
+        if os.path.isdir(UNIT_DIR):
+            for entry in os.listdir(UNIT_DIR):
+                if entry.endswith(".service"):
+                    parsed = parse_unit(entry)
+                    if parsed != "unreadable":
+                        loaded[entry] = parsed
+        # A unit removed from disk stays known only while it is running.
+        for name, definition in load_json(LOADED, {}).items():
+            if name not in loaded and current(name)[0] == "active":
+                loaded[name] = definition
+        save_json(LOADED, loaded)
+        return 0
+    if verb == "start":
+        return max([start(name) for name in rest] or [0])
+    if verb == "stop":
+        return max([stop(name) for name in rest] or [0])
+    if verb == "restart":
+        status = 0
+        for name in rest:
+            stop(name)
+            status = max(status, start(name))
+        return status
+    if verb == "reset-failed":
+        for name in rest:
+            data = unit_state(name)
+            data["reset"] = True
+            data.pop("result", None)
+            save_state(name, data)
+        return 0
+    if verb == "show":
+        name = rest[0]
+        properties = []
+        value_only = "--value" in rest
+        for item in rest[1:]:
+            if item.startswith("--property="):
+                properties += item.split("=", 1)[1].split(",")
+        return show(name, properties, value_only)
+    if verb == "cat":
+        definition = load_json(LOADED, {}).get(rest[0])
+        if not definition:
+            print("No files found for " + rest[0] + ".", file=sys.stderr)
+            return 1
+        for source in definition["sources"]:
+            print("# " + source)
+            with open(source) as handle:
+                sys.stdout.write(handle.read())
+        return 0
+    if verb == "status":
+        active, sub, result, status, pid = current(rest[0])
+        print(rest[0] + " - Active: " + active + " (" + sub + ") result=" + result + " status=" + str(status))
+        return 0 if active == "active" else 3
+    if verb == "kill":
+        return 0
+    print("stand-in systemctl: unsupported verb " + verb, file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

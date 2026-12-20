@@ -1,0 +1,6 @@
+# apprentice.environment: the apprentice's whole configuration.
+# setup.sh copies this file to apprentice.environment with mode 600. The faults
+# change the copy; this baseline is never edited.
+APPRENTICE_MODE=steady
+APPRENTICE_PORT=8770
+WELLSPRING_PORT=8771

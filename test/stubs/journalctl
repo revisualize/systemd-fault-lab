@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Stand-in for `journalctl --user --unit=NAME`, for the test suite only.
+# Revision: 1
+# Prints what the stand-in systemctl captured from the unit's output.
+unit="";
+for argument in "$@"; do
+  case "${argument}" in
+    --unit=*) unit="${argument#--unit=}" ;;
+  esac;
+done;
+if [ -f "${FAKE_SYSTEMD_STATE}/${unit}.log" ]; then
+  cat -- "${FAKE_SYSTEMD_STATE}/${unit}.log";
+else
+  echo "-- No entries --";
+fi;

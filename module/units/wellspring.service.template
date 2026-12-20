@@ -1,0 +1,14 @@
+# Created by systemd-fault-lab; scripts/teardown.sh removes it.
+[Unit]
+Description=Systemd Fault Lab wellspring, the apprentice's dependency (lab only)
+Documentation=man:systemd.service(5)
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 @MODULE_DIRECTORY@/programs/wellspring.py --port 8771
+Restart=on-failure
+RestartSec=2
+RestartPreventExitStatus=2 5
+TimeoutStopSec=15
+
+# No [Install] section: started by hand, never enabled.

@@ -1,0 +1,24 @@
+# Created by systemd-fault-lab; scripts/teardown.sh removes it.
+[Unit]
+Description=Systemd Fault Lab apprentice (lab only)
+Documentation=man:systemd.service(5) man:systemd.exec(5)
+# No Wants= or Requires= on the wellspring, on purpose. Ordering is not
+# health: the apprentice can run while the wellspring is down (fault F4),
+# and restarting the apprentice must leave the wellspring as it is.
+After=wellspring.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 @MODULE_DIRECTORY@/programs/apprentice.py --configuration @MODULE_DIRECTORY@/configuration/apprentice.environment
+# Retry a crash, but not the program's refusals to start: it exits 2 for a
+# bad configuration value, 3 for a file it cannot read, 4 for a missing
+# file, and 5 for a port already in use, and systemd reports 203 when it
+# could not run ExecStart at all (a definition error). An automatic retry
+# two seconds later would most likely meet the same problem and hide it.
+Restart=on-failure
+RestartSec=2
+RestartPreventExitStatus=2 3 4 5 203
+TimeoutStopSec=15
+
+# No [Install] section: the lab starts this unit by hand and never enables
+# it, so nothing in the lab starts it at the next login.

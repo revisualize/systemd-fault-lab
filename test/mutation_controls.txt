@@ -1,0 +1,161 @@
+# Mutation controls for run_mutation_controls.sh. Revision 26.
+# Tab-separated: id, file, exact text, replacement, test that must fail.
+# \n in a field means a newline; \xHH means the byte with that hexadecimal value.
+# Retired: M16 (scry early exit removed) was an equivalent mutant: the failure flag is already set, so scry still ends NOT CLEAR.
+M01	module/scripts/library.sh	    if [ "${actual}" != "$(baseline_value configuration_mode)" ]; then	    if false; then	f2_widened_mode_does_not_clear
+M02	module/scripts/library.sh	    if [ -e "${dropin_directory}" ] || [ -L "${dropin_directory}" ]; then	    if false; then	scry_catches_leftover_dropin
+M03	module/scripts/library.sh	    elif [ "${actual}" != "$(baseline_value configuration_sha256)" ]; then	    elif false; then	f1_restart_without_fixing_does_not_clear
+M04	module/scripts/library.sh	    elif [ "${actual}" != "$(baseline_value "${key}_unit_sha256")" ]; then	    elif false; then	check_catches_apprentice_unit_edit
+M05	module/scripts/library.sh	    if [ "${listeners}" != "127.0.0.1:${port}" ]; then	    if false; then	check_catches_wildcard_listener
+M06	module/scripts/library.sh	    if [ "${state}" != "active running" ]; then	    if false; then	check_catches_hand_started_process
+M07	module/scripts/library.sh	  if [ "$(id -u)" = "0" ]; then	  if false; then	scripts_refuse_root
+M08	module/scripts/library.sh	  if ! output="$(ss -H -l -n -t 2>/dev/null)"; then	  if ! output="$(ss -H -l -n -t 2>/dev/null || true)"; then	teardown_stops_when_it_cannot_check
+M09	module/scripts/fault.sh	    if ! current_fault="$(active_fault)" || [ -n "${current_fault}" ]; then	    if false; then	inject_refused_while_fault_active
+M10	module/scripts/fault.sh	    if ! bash "${module_directory}/scripts/check.sh" >/dev/null 2>&1; then	    if false; then	inject_refused_on_unhealthy_lab
+M11	module/scripts/fault.sh	  if ! bash "${module_directory}/scripts/evidence.sh" reset; then	  if ! true; then	reset_f1
+M12	module/scripts/fault.sh	    elif grep -q '^blind=yes$' -- "${active_fault_file}" && [ "${2:-}" != "--reveal" ]; then	    elif false; then	blind_hides_until_revealed
+M13	module/scripts/fault.sh	      chmod 200 -- "${configuration_file}" || return 1;	      chmod 600 -- "${configuration_file}" || return 1;	f2_access
+M14	module/scripts/scry.sh	if ! rm -f -- "${active_fault_file}" || [ -e "${active_fault_file}" ]; then	if false; then	f1_configuration
+M15	module/scripts/scry.sh	  if [ "${now_apprentice}" != "${start_apprentice}" ] || [ "${now_wellspring}" != "${start_wellspring}" ]; then	  if false; then	scry_catches_restart_in_window
+M17	module/scripts/setup.sh	  if [ -n "${listeners}" ]; then	  if false; then	setup_refuses_port_in_use
+M18	module/scripts/setup.sh	  if ! systemd-analyze verify --user "${wellspring_unit_file}" "${apprentice_unit_file}"; then	  if false; then	setup_refuses_broken_unit
+M19	module/scripts/teardown.sh	  if rmdir -- "${apprentice_dropin_directory}"; then	  if true; then	teardown_removes_fault_dropin
+M20	module/scripts/teardown.sh	if [ "${problems}" -ne 0 ]; then	if false; then	teardown_stops_on_leftover_listener
+M21	module/scripts/evidence.sh	while [ -e "${bundle}" ]; do	while false; do	evidence_never_overwrites
+M22	module/scripts/evidence.sh	if [ -n "${label}" ] && ! printf	if false && ! printf	evidence_rejects_bad_label
+M23	module/scripts/check.sh	elif [ "${reply}" = "200 ${health_body}" ]; then	elif true; then	check_reports_health_reply
+M24	module/programs/apprentice.py	                if healthy:	                if True:	f4_dependency
+M25	module/programs/apprentice.py	    if environment.get("APPRENTICE_PORT", "") != "":	    if False:	f5_effective_definition
+M26	module/programs/apprentice.py	    except PermissionError:	    except IsADirectoryError:	f2_access
+M27	module/programs/apprentice.py	            "APPRENTICE_MODE is not one of: " + ", ".join(VALID_MODES),	            "APPRENTICE_MODE is not one of: " + ", ".join(VALID_MODES) + " (got " + mode + ")",	python_unit_tests
+M28	module/units/apprentice.service.template	RestartPreventExitStatus=2 3 4 5	RestartPreventExitStatus=5	python_unit_tests
+M29	module/scripts/setup.sh	"${apprentice_dropin_directory}" "${baseline_directory}"; do	"${apprentice_dropin_directory}" "${state_directory}"; do	setup_accepts_lab_sh_module_layout
+M30	module/scripts/teardown.sh	if [ "${known_units}" -gt 0 ]; then	if false; then	teardown_captures_evidence_before_clearing
+M31	runbooks/RB-APPRENTICE-F1.md	install -m 600 -- 	install -m 644 -- 	runbook_f1_page
+M32	runbooks/RB-APPRENTICE-F1.md	systemctl --user show apprentice.service --property=DropInPaths; systemctl	systemctl --user show apprentice.service --property=DropInPath; systemctl	runbook_f1_page
+M33	module/scripts/teardown.sh	  if ! carries_marker "${path}"; then	  if false; then	teardown_leaves_foreign_unit
+M34	module/scripts/teardown.sh	    systemctl --user reset-failed "${unit}" || { say	    true || { say	teardown_clears_failed_units
+M35	runbooks/RB-APPRENTICE-F1.md	 && [ -n "${fault_time}" ] && echo "fault on record	 && echo "fault on record	runbook_f1_fault_time_empty_prints_nothing
+M36	runbooks/RB-APPRENTICE-F1.md	cmp -- "${module_directory}/state/baseline/apprentice.service" "${fragment_path}"	: -- "${module_directory}/state/baseline/apprentice.service" "${fragment_path}"	runbook_f1_e7_catches_changed_unit
+M37	runbooks/RB-APPRENTICE-F1.md	SCRY_CHECKS=5 SCRY_INTERVAL=15 bash	bash	runbook_f1_page
+M38	runbooks/RB-APPRENTICE-F1.md	if [ -e "${directory}/${unit}.service.d" ] || [ -L "${directory}/${unit}.service.d" ]; then echo "drop-in directory present	if false; then echo "drop-in directory present	runbook_f1_e6_catches_empty_dropin_directory
+M39	runbooks/RB-APPRENTICE-F1.md	echo "diff exit $?";	echo "diff exit 0";	runbook_f1_e1_reports_diff_error
+M40	module/scripts/fault.sh	  if ! bash "${module_directory}/scripts/evidence.sh" reset; then	  if false; then	reset_stops_when_evidence_fails
+M41	runbooks/RB-APPRENTICE-F1.md	 && systemctl --user show apprentice.service --property=NeedDaemonReload;	 && echo NeedDaemonReload=no;	runbook_f1_e7_catches_unreloaded_unit
+M42	runbooks/RB-APPRENTICE-F1.md	systemctl --user show-environment | grep '^APPRENTICE_';	systemctl --user show-environment | grep '^NOT_APPRENTICE_';	runbook_f1_e8_catches_manager_environment
+M43	module/scripts/scry.sh	  for finder in baseline_findings definition_findings unit_findings listener_findings; do	  for finder in; do	scry_catches_configuration_change_in_window
+M44	runbooks/RB-APPRENTICE-F1.md	http status %{http_code}	http status 200	runbook_f1_e5_catches_http_error
+M45	runbooks/RB-APPRENTICE-F1.md	|| echo "not the file this lab writes";	|| true;	runbook_f1_e7_catches_unexpected_path
+M46	runbooks/RB-APPRENTICE-F1.md	grep -c '^apprentice: listening on 127.0.0.1:8770 '; echo "journalctl exit ${PIPESTATUS[0]}, grep exit ${PIPESTATUS[1]}";	grep -c '^apprentice: listening on 127.0.0.1:8770 ';	runbook_f1_page
+M47	runbooks/RB-APPRENTICE-F1.md	%H:%M:%S.%6N UTC	%H:%M:%S UTC	runbook_f1_page
+M48	runbooks/RB-APPRENTICE-F1.md	timeout --kill-after=5 10 systemctl	timeout 10 systemctl	runbook_f1_page
+M49	runbooks/RB-APPRENTICE-F1.md	[ -d "${module_directory}/state/baseline" ] && echo "module_directory=	echo "module_directory=	runbook_f1_module_directory_missing_prints_nothing
+M50	LICENSE	The author's articles and projects are at https://revisualized.com .	The full body of the author's work, and the means to engage\x20the author for\npaid\x20work, are at https://revisualized.com .	repository_license_and_wording
+M51	runbooks/RB-APPRENTICE-F2.md	chmod 600 -- "${module_directory}/configuration/apprentice.environment" && stat	chmod 644 -- "${module_directory}/configuration/apprentice.environment" && stat	runbook_f2_page
+M52	runbooks/RB-APPRENTICE-F2.md	&& cmp -- "${module_directory}/state/baseline/apprentice.environment" "${module_directory}/configuration/apprentice.environment" && echo "mode restored	&& echo "mode restored	runbook_f2_action_stops_when_contents_differ
+M53	runbooks/RB-APPRENTICE-F2.md	Normal: only "diff exit 0".	Normal: "diff exit 0".	runbook_evidence_sections_identical
+M54	runbooks/RB-APPRENTICE-F3.md	systemctl --user daemon-reload && systemctl --user show apprentice.service --property=NeedDaemonReload;	systemctl --user show apprentice.service --property=NeedDaemonReload;	runbook_f3_page
+M55	runbooks/RB-APPRENTICE-F4.md	cmp -- "${module_directory}/state/baseline/wellspring.service"	: -- "${module_directory}/state/baseline/wellspring.service"	runbook_f4_guard_catches_changed_wellspring_unit
+M56	runbooks/RB-APPRENTICE-F5.md	&& rmdir -- 	&& rm -rf -- 	runbook_f5_remove_stops_on_foreign_file
+M57	runbooks/RB-APPRENTICE-F5.md	timeout --kill-after=5 20 systemctl --user restart apprentice.service	timeout --kill-after=5 20 systemctl --user start apprentice.service	runbook_f5_page
+M58	runbooks/RB-APPRENTICE-F3.md	install -m 644 -- "${module_directory}/state/baseline/apprentice.service"	true -- "${module_directory}/state/baseline/apprentice.service"	runbook_f3_page
+M59	README.md	Status: tested in my lab. The recovery pages,	Status: tested in my lab (R011). The recovery pages,	repository_public_text
+M60	runbooks/RB-APPRENTICE-F3.md	before this page existed: injecting F3	On 2026-10-22, before this page existed: injecting F3	repository_public_text
+M61	module/scripts/setup.sh	printf '%s' "${missing_directories}" >> "${created_directories_file}"	true	teardown_removes_directories_it_created
+M62	module/scripts/teardown.sh	if rmdir -- "${directory}" 2>/dev/null; then	if rm -rf -- "${directory}" 2>/dev/null; then	teardown_leaves_nonempty_created_directory
+M63	test/run_all_tests.sh	if [ $((passed + failed)) -eq 0 ]; then	if false; then	runner_reports_nothing_ran
+M64	test/run_mutation_controls.sh	if [ "${total}" -eq 0 ]; then	if false; then	mutation_runner_refuses_empty_list
+M65	runbooks/RB-APPRENTICE-F1.md	grep -q '^apprentice: listening on 127.0.0.1:8770 '; then ready="yes"	grep -q '^apprentice: listening on 127.0.0.1:8770 mode=wrong'; then ready="yes"	runbook_f1_page
+M66	runbooks/RB-APPRENTICE-F2.md	disposable-lab distribution, systemd-fault-lab\n               repository	disposable-lab distribution, systemd-fault-lab kit\n               Revision 14	repository_public_text
+M67	runbooks/RB-APPRENTICE-F3.md	Stop at any point if a step would need sudo	Halt if a step would need sudo	runbook_pages_follow_template
+M68	module/scripts/scry.sh	  if [ "${ready_status}" -ne 1 ]; then	  if true; then	scry_waits_for_listeners
+M69	module/scripts/scry.sh	|| ! echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) cleared	|| ! true || echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) cleared	scry_refuses_unrecorded_clearance
+M70	module/scripts/library.sh	      echo "definition: ${unit} loads ${value}; the baseline loads none"; found=1;	      :;	scry_catches_loaded_dropin
+M71	module/scripts/library.sh	" | grep -q '^APPRENTICE_'; then	" | grep -q '^NEVER_MATCHES_'; then	scry_catches_manager_environment
+M72	module/scripts/scry.sh	if ! [[ "${checks}" =~ ^[1-9][0-9]{0,3}$ ]]	if ! [[ "${checks}" =~ [0-9] ]]	scry_rejects_bad_window
+M73	module/scripts/library.sh	    property=DropInPaths;\n    if ! value="$(unit_property "${unit}" "${property}")"; then	    property=DropInPaths;\n    value="$(unit_property "${unit}" "${property}")";\n    if false; then	scry_cannot_check_failed_property
+M74	module/scripts/scry.sh	  elif [ "${health_status}" -ne 0 ]; then	  elif false; then	scry_rejects_failed_health_transfer
+M75	module/scripts/library.sh	    fault_problem="fault record: cannot read ${active_fault_file}";\n    return 2;	    fault_problem="";\n    return 0;	scry_refuses_bad_fault_record
+M76	module/scripts/library.sh	  if ! [[ "${fault_injected}" =~	  if false && ! [[ "${fault_injected}" =~	scry_refuses_bad_fault_record
+M77	module/scripts/library.sh	    if ! [[ "$(baseline_value "${key}")" =~ ${pattern} ]]; then	    if false; then	scry_refuses_malformed_baseline
+M78	module/scripts/library.sh	    if [ -z "${actual}" ]; then\n      echo "unit: cannot read	    if false; then\n      echo "unit: cannot read	scry_refuses_malformed_baseline
+M79	module/scripts/library.sh	    if [ "${owners}" != "${main_pid}" ]; then	    if false; then	scry_catches_listener_owned_by_another_process
+M80	module/scripts/library.sh	      echo "listeners: cannot check (awk failed)";\n      return 2;\n    fi;\n    # F5	      listeners="";\n    fi;\n    # F5	scry_cannot_check_when_awk_fails
+M81	module/scripts/scry.sh	  if printf '%s\x5cn' "${fault_record}" > "${active_fault_file}"; then	  if true; then	scry_refuses_unrecorded_clearance
+M82	module/scripts/scry.sh	^(0|[1-9][0-9]{0,3})$	^[0-9]{1,4}$	scry_rejects_bad_window
+M83	module/programs/apprentice.py	    if not (text.isascii() and text.isdigit() and len(text) <= 5):	    if not text.isdigit():	python_unit_tests
+M84	module/scripts/scry.sh	if [ "${fault_record}" != "${saved_record}" ]; then	if false; then	scry_refuses_record_changed_in_window
+M85	module/scripts/library.sh	  if [ -n "${fault_id}" ]; then\n    echo "${fault_id}";	  if false; then\n    echo "${fault_id}";	inject_refused_while_fault_active
+M86	module/scripts/scry.sh	  elif [ "${reply}" != "200 ${health_body}" ]; then	  elif false; then	scry_rejects_failed_health_transfer
+M87	module/scripts/library.sh	    if [ -e "${dropin_directory}" ] || [ -L "${dropin_directory}" ]; then	    if [ -e "${dropin_directory}" ]; then	scry_catches_linked_lab_files
+M88	module/scripts/check.sh	findings="$(definition_findings)";	findings="";	check_catches_manager_environment
+M89	module/scripts/scry.sh	elif [ "${ready_status}" -ne 1 ]; then	elif false; then	scry_stops_when_readiness_query_fails
+M90	module/scripts/library.sh	  if [ "${canonical}" != "${fault_injected}" ]; then	  if false; then	scry_refuses_invalid_fault_record_shape
+M91	module/scripts/library.sh	  if [ "${line_count}" -ne 3 ] || ! [[ "${blind_line}" =~ ^blind=(yes|no)$ ]]; then	  if false; then	scry_refuses_invalid_fault_record_shape
+M92	module/scripts/library.sh	  if [ ! -e "${active_fault_file}" ] && [ ! -L "${active_fault_file}" ]; then\n    return 0;\n  fi;\n  if [ -L "${active_fault_file}" ] || [ ! -f "${active_fault_file}" ]; then\n    fault_problem=	  if [ ! -e "${active_fault_file}" ]; then\n    return 0;\n  fi;\n  if [ -L "${active_fault_file}" ] || [ ! -f "${active_fault_file}" ]; then\n    fault_problem=	scry_refuses_invalid_fault_record_shape
+M93	module/scripts/library.sh	    7|18|28|52|56) return 0 ;;	    *) return 0 ;;	scry_cannot_check_local_curl_failure
+M94	module/scripts/library.sh	  body="${body//$'\x5cn'/\x5c\x5cn}";	  body="${body//$'\x5cn'/}";	scry_rejects_split_health_body
+M95	module/scripts/library.sh	  line="$(printf '%s\x5cn' "${output}" | grep -m 1 "^${2}=")" || return 2;	  line="$(printf '%s\x5cn' "${output}" | grep -m 1 "^${2}=")" || line="${2}=";	scry_cannot_check_missing_property
+M96	module/scripts/library.sh	      if [ -n "${listeners}" ]; then\n        echo "listeners: port ${fault_port}	      if false; then\n        echo "listeners: port ${fault_port}	scry_catches_listener_on_fault_port
+M97	module/scripts/library.sh	    if [ -L "${unit_file}" ] || [ ! -f "${unit_file}" ]; then	    if false; then	scry_catches_linked_lab_files
+M98	module/programs/apprentice.py	    except UnicodeDecodeError:	    except ZeroDivisionError:	python_unit_tests
+M99	module/scripts/check.sh	if [ "${health_status}" -ne 0 ] && ! curl_reached_service "${health_status}"; then\n  say "FAIL ${health_url}: curl failed	if false; then\n  say "FAIL ${health_url}: curl failed	scry_cannot_check_local_curl_failure
+M100	module/scripts/library.sh	  for dropin_directory in "${apprentice_dropin_directory}" "${apprentice_runtime_dropin_directory}" "${wellspring_dropin_directory}" "${wellspring_runtime_dropin_directory}"; do	  for dropin_directory in "${apprentice_dropin_directory}"; do	scry_catches_runtime_dropin
+M101	runbooks/RB-APPRENTICE-F1.md	bash "${module_directory}/scripts/scry.sh"; echo "scry exit $?";	bash "${module_directory}/scripts/scry.sh"; echo "scry exit";	runbook_f1_page
+M102	module/scripts/library.sh	    line_count=0;	    line_count=3;	scry_refuses_invalid_fault_record_shape
+M103	module/scripts/library.sh	  body="${body%$'\x5cn'}";	  body="$(printf '%s' "${body}")";	scry_rejects_split_health_body
+M104	module/scripts/library.sh	  body="${body//$'\x5cr'/\x5c\x5cr}";	  body="${body//$'\x5cr'/}";	scry_rejects_split_health_body
+M105	module/scripts/check.sh	  say "FAIL ${fault_problem}";	  say "FAIL fault: unknown";	scry_refuses_invalid_fault_record_shape
+M106	module/scripts/evidence.sh	if [ "${unwritten}" -ne 0 ]; then	if false; then	evidence_reports_unwritten_file
+M107	module/scripts/setup.sh	if [ "${actual_mode}" != "${configuration_mode}" ]; then	if false; then	setup_refuses_filesystem_ignoring_mode
+M108	module/scripts/setup.sh	} > "${baseline_directory}/baseline.txt" || { say "could not write ${baseline_directory}/baseline.txt; run teardown.sh"; exit 1; };	} > "${baseline_directory}/baseline.txt";	setup_refuses_unwritten_baseline
+M109	module/scripts/setup.sh	if [ "${reply_status}" -ne 0 ] || [ "${reply}" != "200 ${health_body}" ]; then	if [ "${reply}" != "200 ${health_body}" ]; then	setup_refuses_failed_health_transfer
+M110	module/scripts/teardown.sh	  if ! carries_marker "${lab_file}"; then	  if false; then	teardown_leaves_foreign_running_unit
+M111	module/scripts/fault.sh	      systemctl --user restart "${apprentice_unit}" || return 1;\n      ;;\n    *)	      systemctl --user restart "${apprentice_unit}" >/dev/null 2>&1;\n      ;;\n    *)	inject_f5_reports_failed_restart
+M112	runbooks/RB-APPRENTICE-F1.md	for unit in apprentice wellspring; do if [ -e	for unit in apprentice; do if [ -e	runbook_f1_e6_catches_wellspring_runtime_dropin
+M113	module/scripts/library.sh	2>/dev/null | tr '\000' '\001'; printf ':%s' "${PIPESTATUS[0]}")";	2>/dev/null; printf ':%s' "$?")";	scry_rejects_split_health_body
+M114	module/scripts/library.sh	  printf '%s %s\x5cn' "${code:-000}" "${body}";	  echo "${code:-000} ${body}";	scry_rejects_split_health_body
+M115	module/scripts/teardown.sh	  if ! carries_marker "${lab_file}"; then	  if [ -e "${lab_file}" ] && ! carries_marker "${lab_file}"; then	teardown_leaves_running_unit_whose_file_is_gone
+M116	module/scripts/teardown.sh	  if [ "${fragment}" != "${lab_file}" ]; then	  if false; then	teardown_leaves_unit_loaded_from_elsewhere
+M117	module/scripts/setup.sh	if ! findings="$(baseline_findings)"; then	if false; then	setup_refuses_unreadable_checksum
+M118	module/scripts/library.sh	  printf '%s: %s\x5cn' "$(basename -- "${0}")" "${1}";	  echo "$(basename -- "${0}"): ${1}";	scry_rejects_split_health_body
+M119	module/scripts/evidence.sh	printf '%s %s answered: %s (curl exit %s)\x5cn' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${health_url}" "${health_line}" "${health_status}" > "${bundle}/health.txt"	echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) ${health_url} answered: ${health_line} (curl exit ${health_status})" > "${bundle}/health.txt"	scry_rejects_split_health_body
+M120	module/scripts/fault.sh	    if [ -e "${reset_path}" ] && ! carries_marker "${reset_path}"; then	    if false; then	reset_refuses_unit_file_not_from_lab
+M121	module/scripts/evidence.sh	{} + 2>&1 || echo "[find exit status $?]";	{} + 2>&1;	evidence_records_failed_find
+M122	module/scripts/evidence.sh	umask 077;	:;	evidence_bundle_is_private
+M123	module/scripts/teardown.sh	    say "left ${unit}: its unit file ${lab_file} is gone and the unit is not running";\n    continue;	    continue;	teardown_names_inactive_unit_whose_file_is_gone
+M124	module/scripts/fault.sh	[ "$(stat -c %h -- "${reset_path}" 2>/dev/null)" != "1" ]	false	reset_refuses_wrong_layout
+M125	module/scripts/fault.sh	  if [ -L "${apprentice_dropin_directory}" ] || { [ -e "${apprentice_dropin_directory}" ] && [ ! -d "${apprentice_dropin_directory}" ]; }; then	  if false; then	reset_refuses_wrong_layout
+M126	module/scripts/fault.sh	  for reset_path in "${configuration_file}" "${apprentice_unit_file}" "${wellspring_unit_file}"; do	  for reset_path in "${apprentice_unit_file}" "${wellspring_unit_file}"; do	reset_refuses_wrong_layout
+M127	module/scripts/fault.sh	[ ! -f "${apprentice_dropin_file}" ] || [ "$(stat -c %h -- "${apprentice_dropin_file}"	[ "$(stat -c %h -- "${apprentice_dropin_file}"	reset_refuses_wrong_layout
+M128	module/scripts/fault.sh	    if [ -n "${foreign_entry}" ]; then	    if false; then	reset_refuses_wrong_layout
+M129	module/scripts/fault.sh	|| ! carries_marker "${apprentice_dropin_file}"; }; }; then	; }; }; then	reset_refuses_wrong_layout
+M130	module/scripts/fault.sh	    if ! foreign_entry="$(find "${apprentice_dropin_directory}" -mindepth 1 -maxdepth 1 ! -name "${apprentice_dropin_file##*/}" -printf '%p.' -quit 2>&1)"; then	    if ! foreign_entry="$(for e in "${apprentice_dropin_directory}"/* "${apprentice_dropin_directory}"/.[!.]* "${apprentice_dropin_directory}"/..?*; do if [ -e "${e}" ] && [ "${e}" != "${apprentice_dropin_file}" ]; then printf '%s.' "${e}"; break; fi; done)"; then	reset_refuses_wrong_layout
+M131	module/scripts/teardown.sh	this lab's marker; not stopped. If it is yours, stop it yourself: systemctl --user stop ${unit}";	this lab's marker; not stopped";	teardown_leaves_running_unit_whose_file_is_gone
+M132	module/scripts/teardown.sh	    say "left ${unit}: its unit file ${lab_file} is gone and the unit is not running";	    say "left ${unit}: its unit file ${lab_file} is gone and the unit is not running";\n    problems=$((problems + 1));	teardown_names_inactive_unit_whose_file_is_gone
+M133	module/scripts/teardown.sh	not from this lab's unit file; not stopped. If it is yours, stop it yourself: systemctl --user stop ${unit}";	not from this lab's unit file; not stopped";	teardown_leaves_unit_loaded_from_elsewhere
+M134	module/scripts/fault.sh	    if [ ! -d "${reset_parent}" ] || [ ! -x "${reset_parent}" ] || [ ! -w "${reset_parent}" ]; then	    if false; then	reset_refuses_wrong_layout
+M135	module/scripts/fault.sh	  for reset_parent in "${configuration_file%/*}" "${apprentice_unit_file%/*}"; do	  for reset_parent in "${configuration_file%/*}"; do	reset_refuses_wrong_layout
+M136	module/scripts/fault.sh	    if [ ! -x "${apprentice_dropin_directory}" ] || [ ! -w "${apprentice_dropin_directory}" ]; then	    if false; then	reset_refuses_wrong_layout
+M137	module/scripts/fault.sh	-printf '%p.' -quit 2>&1)"; then	-print -quit 2>&1)"; then	reset_refuses_wrong_layout
+M138	module/scripts/fault.sh	-printf '%p.' -quit 2>&1)"; then	-printf '%p.' -quit 2>&1; true)"; then	reset_refuses_wrong_layout
+M139	module/scripts/fault.sh	    if [ -L "${reset_path}" ] || { [ -e "${reset_path}" ] && { [ ! -f	    if { [ -e "${reset_path}" ] && { [ ! -f	reset_refuses_wrong_layout
+M140	module/scripts/fault.sh	  if [ -L "${apprentice_dropin_directory}" ] || { [ -e	  if { [ -e	reset_refuses_wrong_layout
+M141	module/scripts/fault.sh	    if [ -L "${apprentice_dropin_file}" ] || { [ -e	    if { [ -e	reset_refuses_wrong_layout
+M142	module/scripts/fault.sh	{ [ ! -f "${reset_path}" ] || [ "$(stat	{ [ "$(stat	reset_refuses_wrong_layout
+M143	module/scripts/fault.sh	  for reset_path in "${configuration_file}" "${apprentice_unit_file}" "${wellspring_unit_file}"; do	  for reset_path in "${configuration_file}" "${wellspring_unit_file}"; do	reset_refuses_wrong_layout
+M144	module/scripts/fault.sh	  for reset_path in "${apprentice_unit_file}" "${wellspring_unit_file}"; do	  for reset_path in "${wellspring_unit_file}"; do	reset_refuses_unit_file_not_from_lab
+M145	module/scripts/teardown.sh	    if [ "$(unit_property "${unit}" ActiveState)" = "inactive" ]; then\n      say "left ${unit}: it is loaded from	    if false; then\n      say "left ${unit}: it is loaded from	teardown_names_stopped_unit_loaded_from_elsewhere
+M146	module/scripts/teardown.sh	not from this lab's unit file; not stopped. If it is yours, stop it yourself: systemctl --user stop ${unit}";	not from this lab's unit file; not stopped. If it is yours, stop it yourself: systemctl --user stop apprentice.service";	teardown_leaves_unit_loaded_from_elsewhere
+M147	test/stubs/systemctl	if entry.endswith(".conf") and os.path.isfile(os.path.join(dropin_directory, entry))	if entry.endswith(".conf")	stand_in_skips_non_regular_dropin
+M148	module/scripts/fault.sh	[ ! -f "${apprentice_dropin_file}" ] || [ "$(stat -c %h -- "${apprentice_dropin_file}" 2>/dev/null)" != "1" ] ||	[ ! -f "${apprentice_dropin_file}" ] ||	reset_refuses_wrong_layout
+M149	module/scripts/fault.sh	[ ! -x "${reset_parent}" ] || [ ! -w "${reset_parent}" ]	[ ! -x "${reset_parent}" ]	reset_refuses_wrong_layout
+M150	module/scripts/fault.sh	[ ! -x "${apprentice_dropin_directory}" ] || [ ! -w "${apprentice_dropin_directory}" ]	[ ! -x "${apprentice_dropin_directory}" ]	reset_refuses_wrong_layout
+M151	module/scripts/fault.sh	cp -f -- "${baseline_directory}/${wellspring_unit}"	cp -- "${baseline_directory}/${wellspring_unit}"	reset_refuses_wrong_layout
+M152	module/scripts/fault.sh	-printf '%p.' -quit 2>&1)"; then	-printf '%p.' 2>&1)"; then	reset_refuses_wrong_layout
+M153	module/scripts/fault.sh	! -name "${apprentice_dropin_file##*/}"	! -iname "${apprentice_dropin_file##*/}"	reset_refuses_wrong_layout
+M154	module/scripts/fault.sh	-quit 2>&1)"; then	-quit 2>/dev/null)"; then	reset_refuses_wrong_layout
+M155	test/run_mutation_controls.sh	if [ "${test_name}" != "python_unit_tests" ] && ! grep -q -- "^test_${test_name}() {" "${repository_directory}/test/run_all_tests.sh"; then	if false; then	mutation_runner_refuses_unknown_test
+M156	test/run_mutation_controls.sh	  control_id="${fields[0]}";	  IFS=$'\t' read -r -a fields <<< "${control_line}"; control_id="${fields[0]}";	mutation_runner_keeps_empty_replacement
+M157	test/run_mutation_controls.sh	timeout --kill-after=10 "${limit_seconds}" bash "${copy}/test/run_all_tests.sh"	bash "${copy}/test/run_all_tests.sh"	mutation_runner_stops_slow_test
+M158	test/run_mutation_controls.sh	    1)\n      echo "caught	    1|2)\n      echo "caught	mutation_runner_counts_exit_2_as_broken

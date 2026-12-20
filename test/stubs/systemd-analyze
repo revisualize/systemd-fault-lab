@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Stand-in for `systemd-analyze verify --user`, for the test suite only.
+# Revision: 1
+# The real systemd-analyze needs a user runtime directory for --user, which
+# a test container lacks, so this drops --user and runs the real verify in
+# system mode on the same files. Set FAKE_ANALYZE_MISSING=1 to act missing.
+if [ "${FAKE_ANALYZE_MISSING:-0}" = "1" ]; then
+  echo "systemd-analyze: stand-in missing" >&2;
+  exit 127;
+fi;
+arguments=();
+for argument in "$@"; do
+  [ "${argument}" = "--user" ] || arguments+=("${argument}");
+done;
+exec /usr/bin/systemd-analyze "${arguments[@]}";
