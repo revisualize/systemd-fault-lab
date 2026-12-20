@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # run_all_tests.sh: the Systemd Fault Lab test suite.
-# Revision: 22
+# Revision: 23
 # Updated:  2026-12
 #
 # Usage: bash test/run_all_tests.sh [--real]
@@ -51,6 +51,14 @@ for command_name in python3 curl sha256sum; do
 done;
 
 scratch_root="$(mktemp -d -t systemd_fault_lab_tests_XXXXXX)" || exit 2;
+# A web upload stores every file without its execute bit, and the stand-ins
+# are found through PATH, so the suite runs its own executable copies.
+if ! { mkdir -- "${scratch_root}/stubs" && cp -- "${stub_directory}"/* "${scratch_root}/stubs/" && chmod 755 -- "${scratch_root}/stubs/"*; }; then
+  echo "run_all_tests: cannot copy the stand-ins from ${stub_directory} into ${scratch_root}";
+  rm -rf -- "${scratch_root}";
+  exit 2;
+fi;
+stub_directory="${scratch_root}/stubs";
 passed=0;
 failed=0;
 failed_names="";
@@ -2448,7 +2456,10 @@ test_reset_refuses_wrong_layout() {
     echo "    reset did not replace the read-only wellspring unit file from the baseline";
     return 1;
   fi;
-  [ ! -e "${dropin_directory}" ] && [ ! -L "${dropin_directory}" ] || { echo "    reset left the empty drop-in directory"; return 1; };
+  if [ -e "${dropin_directory}" ] || [ -L "${dropin_directory}" ]; then
+    echo "    reset left the empty drop-in directory";
+    return 1;
+  fi;
   cmp -s -- "${module}/state/baseline/apprentice.environment" "${configuration}" || { echo "    reset did not restore the configuration from the baseline"; return 1; };
   return 0;
 }
